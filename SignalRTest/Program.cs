@@ -1,14 +1,37 @@
+﻿using SignalRTest.Hubs;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 builder.Services.AddControllers();
 builder.Services.AddSwaggerGen();
+builder.Services.AddSignalR();
+
+// ✅ CORS CORRIGIDO - SEM AllowCredentials se não usar autenticação
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("Dev", policy =>
+    {
+        policy
+            .AllowAnyOrigin()
+            .AllowAnyHeader()
+            .AllowAnyMethod();
+    });
+
+    options.AddPolicy("Prod", policy =>
+    {
+        policy
+            .WithOrigins("https://seudominio.com")
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials();
+    });
+});
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+// ✅ ORDEM CORRETA DOS MIDDLEWARES
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -16,8 +39,11 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.MapControllers();
+//app.UseHttpsRedirection(); // ✅ ANTES do CORS
 
-app.UseHttpsRedirection();
+app.UseCors("Dev"); // ✅ CORS depois do HTTPS redirect
+
+app.MapControllers();
+app.MapHub<ProgressHub>("/progressHub");
 
 app.Run();
